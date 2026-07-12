@@ -1,0 +1,87 @@
+{
+  "diagnostico_publico_alvo": "[DEMONSTRAÇÃO — sem chamada à IA] O público-alvo desta ação educacional revela uma cultura organizacional forte, com destaque para o incentivo à inovação e o apoio da liderança, combinada com autonomia de aprendizagem em nível moderado. O grupo já demonstra iniciativa para buscar oportunidades de desenvolvimento, mas ainda se beneficia de algum direcionamento, sobretudo no que diz respeito à aprendizagem em rede.",
+  "leitura_por_dimensao": {
+    "cultura_organizacional": "A dimensão Cultura Organizacional apresenta escore médio de 3,7 (faixa Alta), com CO1 (Valorização da Aprendizagem) em 4,1 e CO2 (Compartilhamento de Conhecimento) discretamente mais baixo, em 3,2 — um ponto a observar, pois sugere que a troca de conhecimento entre pares ainda pode ser mais incentivada, mesmo em um ambiente favorável à aprendizagem.",
+    "autonomia_aprendizagem": "A dimensão Autonomia da Aprendizagem apresenta escore médio de 2,8 (faixa Moderada). Sob a lente da andragogia (Knowles), o público demonstra autodireção razoável (AA1 = 3,1); já sob a lente do conectivismo, AA3 (Aprendizagem em Rede) é o indicador mais baixo do conjunto (2,4), sugerindo que o hábito de buscar múltiplas fontes e pessoas para aprender ainda está em desenvolvimento.",
+    "preferencias": "O ranking de predominância aponta a Aprendizagem Baseada na Prática (PA2) como formato preferencial, seguida de perto pelos Recursos Audiovisuais (PA1). Isso reforça a necessidade de uma trilha multimodal, mas com prioridade para simulações e aplicação prática do conteúdo, complementadas por vídeos e demonstrações."
+  },
+  "estrategia_educacional": {
+    "cenario": "Alta x Moderada",
+    "nome": "Redução gradual da mediação",
+    "detalhamento": "Considerando a cultura organizacional forte e a autonomia moderada deste público, a trilha deve iniciar com mediação próxima — checkpoints frequentes e feedback do Designer Instrucional — e reduzir essa mediação de forma planejada ao longo das etapas, transferindo progressivamente a responsabilidade pelo processo de aprendizagem ao colaborador."
+  },
+  "recomendacoes_andragogicas": [
+    {
+      "recomendacao": "Iniciar a trilha com um diagnóstico de necessidades feito pelo próprio colaborador, antes de apresentar o conteúdo estruturado.",
+      "fundamentacao": "Princípio andragógico de Knowles: adultos aprendem melhor quando reconhecem a necessidade do que estão aprendendo."
+    },
+    {
+      "recomendacao": "Incluir, a partir da metade da trilha, atividades que exijam buscar informações fora do material oficial (fóruns internos, colegas de outras áreas).",
+      "fundamentacao": "Conectivismo: fortalece o indicador AA3 (Aprendizagem em Rede), atualmente o mais baixo do diagnóstico."
+    },
+    {
+      "recomendacao": "Reservar os últimos módulos para um projeto autodirigido, com checkpoints cada vez mais espaçados.",
+      "fundamentacao": "Heutagogia: promove a autoaprendizagem contínua à medida que a mediação é reduzida, conforme a estratégia definida pela matriz."
+    }
+  ],
+  "objetos_de_aprendizagem_sugeridos": [
+    {
+      "formato": "Simulação prática",
+      "vinculo_pa": "PA2",
+      "descricao": "Ambiente de simulação onde o colaborador aplica o conteúdo em situações próximas ao seu dia a dia de trabalho.",
+      "papel_na_trilha": "Formato predominante nas etapas centrais da trilha, alinhado à preferência mais forte do público."
+    },
+    {
+      "formato": "Vídeos demonstrativos curtos",
+      "vinculo_pa": "PA1",
+      "descricao": "Vídeos de 3 a 5 minutos demonstrando processos e ferramentas antes das atividades práticas.",
+      "papel_na_trilha": "Introduzem cada módulo, preparando o colaborador para a etapa prática seguinte."
+    },
+    {
+      "formato": "Fórum de troca entre pares",
+      "vinculo_pa": "PA3",
+      "descricao": "Espaço assíncrono para os colaboradores comentarem desafios e soluções encontradas durante a trilha.",
+      "papel_na_trilha": "Reforça a aprendizagem em rede (AA3) e complementa a preferência por aprendizagem colaborativa."
+    }
+  ],
+  "esboco_trilha": [
+    {
+      "etapa": 1,
+      "titulo": "Diagnóstico e contextualização",
+      "objetivo": "Levar o colaborador a reconhecer suas próprias lacunas antes do conteúdo formal.",
+      "formatos": ["PA1"],
+      "nivel_mediacao": "alto"
+    },
+    {
+      "etapa": 2,
+      "titulo": "Fundamentos aplicados",
+      "objetivo": "Apresentar conceitos-chave já conectados a situações práticas de trabalho.",
+      "formatos": ["PA2", "PA1"],
+      "nivel_mediacao": "alto"
+    },
+    {
+      "etapa": 3,
+      "titulo": "Prática guiada com troca entre pares",
+      "objetivo": "Consolidar o conteúdo por meio de simulações e discussão com colegas.",
+      "formatos": ["PA2", "PA3"],
+      "nivel_mediacao": "medio"
+    },
+    {
+      "etapa": 4,
+      "titulo": "Projeto autodirigido",
+      "objetivo": "Aplicar o conteúdo em um desafio real do próprio trabalho, com autonomia crescente.",
+      "formatos": ["PA2"],
+      "nivel_mediacao": "baixo"
+    }
+  ],
+  "alertas_e_limitacoes": [
+    "AA3 (Aprendizagem em Rede) está em 2,4, destoando da média da dimensão AA (2,8) — vale investigar se há barreiras culturais ou tecnológicas ao compartilhamento de conhecimento entre áreas.",
+    "PA1 e PA2 estão muito próximos no ranking (4,0 e 4,3) — na prática, os dois formatos devem coexistir de forma equilibrada, não apenas o de maior escore.",
+    "Este é um relatório de demonstração gerado sem chamada à API da Claude; os números aqui são ilustrativos e não substituem um diagnóstico real."
+  ],
+  "perguntas_para_o_designer": [
+    "A organização já possui um espaço (fórum, canal) onde os colaboradores possam trocar experiências, ou ele precisaria ser criado?",
+    "Existe um responsável direto pelo acompanhamento dos checkpoints ao longo da trilha, ou essa função ficará com o próprio DI?",
+    "O projeto autodirigido da etapa final deve ser individual ou pode ser feito em pequenos grupos?"
+  ]
+}

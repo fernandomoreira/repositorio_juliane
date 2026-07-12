@@ -5,7 +5,8 @@ from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required
 
 from app import db
-from app.models import AcaoEducacional, Consolidacao, Indicador, Resposta
+from app.models import AcaoEducacional, Consolidacao, Indicador, Relatorio, Resposta
+from app.services.agente import RelatorioInvalidoError, gerar_relatorio, modo_demonstracao_ativo, montar_payload
 from app.services.calculo import classificar, escores_por_dimensao, escores_por_indicador, ranking_pa
 from app.services.matriz import obter_cenario
 
@@ -147,4 +148,70 @@ def encerrar_acao(acao_id):
             },
         ),
         200,
+    )
+
+
+@bp.route("/acoes/<int:acao_id>/gerar-relatorio", methods=["POST"])
+@login_required
+def gerar_relatorio_acao(acao_id):
+    acao = db.session.get(AcaoEducacional, acao_id)
+    if acao is None:
+        return jsonify(erro="Ação educacional não encontrada."), 404
+    if acao.status != "encerrada":
+        return (
+            jsonify(erro="A ação precisa estar encerrada e consolidada antes de gerar o relatório."),
+            400,
+        )
+
+    consolidacao = (
+        Consolidacao.query.filter_by(acao_id=acao.id)
+        .order_by(Consolidacao.gerada_em.desc())
+        .first()
+    )
+    if consolidacao is None:
+        return jsonify(erro="Nenhuma consolidação encontrada para esta ação."), 400
+
+    dados_requisicao = request.get_json(silent=True) or {}
+    confirmar_nova_geracao = bool(dados_requisicao.get("confirmar_nova_geracao"))
+
+    rascunho_existente = (
+        Relatorio.query.filter_by(consolidacao_id=consolidacao.id, status="rascunho")
+        .order_by(Relatorio.id.desc())
+        .first()
+    )
+    if rascunho_existente is not None and not confirmar_nova_geracao:
+        return (
+            jsonify(
+                erro="Já existe um relatório em rascunho para esta consolidação.",
+                relatorio_id=rascunho_existente.id,
+                requer_confirmacao=True,
+            ),
+            409,
+        )
+
+    payload = montar_payload(consolidacao)
+
+    try:
+        conteudo_relatorio = gerar_relatorio(payload)
+    except RelatorioInvalidoError as erro:
+        return jsonify(erro=str(erro)), 502
+
+    conteudo_json = json.dumps(conteudo_relatorio, ensure_ascii=False)
+    relatorio = Relatorio(
+        consolidacao_id=consolidacao.id,
+        conteudo_agente=conteudo_json,
+        conteudo_atual=conteudo_json,
+        status="rascunho",
+    )
+    db.session.add(relatorio)
+    db.session.commit()
+
+    return (
+        jsonify(
+            status="ok",
+            relatorio_id=relatorio.id,
+            conteudo=conteudo_relatorio,
+            modo_demonstracao=modo_demonstracao_ativo(),
+        ),
+        201,
     )
