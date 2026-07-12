@@ -131,7 +131,75 @@ document.getElementById('botao-encerrar').addEventListener('click', async (event
     </div>
   </div>
 
+  <div class="bg-white rounded-2xl shadow-sm p-6">
+    <h2 class="text-lg font-semibold text-slate-800 mb-4">Relatório de recomendações</h2>
+
+    {% if relatorio %}
+    <div class="flex items-center justify-between flex-wrap gap-3">
+      <div>
+        <span class="text-xs font-semibold px-3 py-1 rounded-full
+          {{ 'bg-slate-200 text-slate-600' if relatorio.status == 'rascunho'
+             else 'bg-amber-100 text-amber-700' if relatorio.status == 'em_revisao'
+             else 'bg-emerald-100 text-emerald-700' if relatorio.status == 'validado'
+             else 'bg-red-100 text-red-700' }}">
+          {{ {'rascunho': 'Rascunho', 'em_revisao': 'Em revisão', 'validado': 'Validado', 'rejeitado': 'Rejeitado'}[relatorio.status] }}
+        </span>
+        {% if relatorio.status == 'validado' %}
+        <p class="text-sm text-slate-500 mt-1">Validado por {{ relatorio.validador.nome }} em {{ relatorio.validado_em.strftime('%d/%m/%Y') }}.</p>
+        {% elif relatorio.status == 'rejeitado' %}
+        <p class="text-sm text-slate-500 mt-1">Justificativa: {{ relatorio.justificativa }}</p>
+        {% endif %}
+      </div>
+      <a href="{{ url_for('designer.relatorio_revisao', relatorio_id=relatorio.id) }}"
+         class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl px-4 py-2">
+        {{ 'Ver relatório' if relatorio.status == 'validado' else 'Revisar relatório' }}
+      </a>
+    </div>
+    {% if relatorio.status == 'rejeitado' %}
+    <button id="botao-gerar-relatorio" type="button"
+            class="mt-4 bg-slate-700 hover:bg-slate-800 text-white text-sm font-medium rounded-xl px-4 py-2">
+      Gerar novo rascunho
+    </button>
+    {% endif %}
+    {% else %}
+    <p class="text-sm text-slate-500 mb-4">Nenhum relatório gerado ainda para esta consolidação.</p>
+    <button id="botao-gerar-relatorio" type="button"
+            class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl px-4 py-2">
+      Gerar relatório de recomendações
+    </button>
+    {% endif %}
+    <p id="mensagem-relatorio" class="text-sm text-red-600 hidden mt-3"></p>
+  </div>
+
 </div>
+
+{% if not relatorio or relatorio.status == 'rejeitado' %}
+<script>
+document.getElementById('botao-gerar-relatorio').addEventListener('click', async (evento) => {
+  const botao = evento.currentTarget;
+  const mensagem = document.getElementById('mensagem-relatorio');
+  botao.disabled = true;
+  mensagem.classList.add('hidden');
+
+  try {
+    const resposta = await fetch('/api/acoes/{{ acao.id }}/gerar-relatorio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirmar_nova_geracao: true }),
+    });
+    const corpo = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) {
+      throw new Error(corpo.erro || 'Não foi possível gerar o relatório.');
+    }
+    window.location.href = `/designer/relatorios/${corpo.relatorio_id}`;
+  } catch (erro) {
+    mensagem.textContent = erro.message;
+    mensagem.classList.remove('hidden');
+    botao.disabled = false;
+  }
+});
+</script>
+{% endif %}
 
 <script>
 new Chart(document.getElementById('grafico-indicadores'), {

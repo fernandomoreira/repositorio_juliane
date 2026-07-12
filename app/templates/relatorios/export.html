@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Relatório — {{ acao.titulo }}</title>
+<style>
+  @page { size: A4; margin: 2.5cm 2cm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #1e293b;
+    font-size: 11pt;
+    line-height: 1.5;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+  h1 { color: #1d4ed8; font-size: 20pt; margin-bottom: 4px; }
+  h2 { color: #1d4ed8; font-size: 13pt; border-bottom: 2px solid #dbeafe; padding-bottom: 4px; margin-top: 28px; }
+  h3 { font-size: 11pt; margin-bottom: 2px; }
+  .subtitulo { color: #64748b; margin-top: 0; margin-bottom: 4px; }
+  .cabecalho-meta { font-size: 9pt; color: #64748b; margin-bottom: 24px; }
+  .grade-escores { display: flex; gap: 16px; margin: 16px 0; }
+  .cartao-escore { flex: 1; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; }
+  .cartao-escore .rotulo { font-size: 9pt; color: #64748b; margin: 0; }
+  .cartao-escore .valor { font-size: 18pt; font-weight: bold; margin: 4px 0 0; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 9pt; font-weight: 600; vertical-align: middle; }
+  .badge-baixa { background: #fee2e2; color: #b91c1c; }
+  .badge-moderada { background: #fef3c7; color: #b45309; }
+  .badge-alta { background: #d1fae5; color: #047857; }
+  .cenario { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px; margin: 16px 0; }
+  .cenario .rotulo-cenario { text-transform: uppercase; font-size: 9pt; color: #1d4ed8; font-weight: 600; margin: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e2e8f0; font-size: 10pt; }
+  ul { margin: 4px 0; padding-left: 20px; }
+  .item-recomendacao, .item-objeto { margin-bottom: 10px; }
+  .item-recomendacao .fundamentacao, .item-objeto .meta { color: #64748b; font-size: 9.5pt; margin: 2px 0; }
+  .selo {
+    margin-top: 40px;
+    padding: 16px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+    font-size: 9.5pt;
+    color: #166534;
+  }
+  .aviso-html {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 9.5pt;
+    margin-bottom: 24px;
+  }
+  @media print {
+    .aviso-html { display: none; }
+    body { padding: 0; }
+  }
+</style>
+</head>
+<body>
+  {% if not gerado_como_pdf %}
+  <p class="aviso-html">
+    Esta é a versão HTML para impressão do relatório (geração de PDF indisponível
+    neste ambiente). Use "Imprimir" ou "Salvar como PDF" do navegador para obter
+    um arquivo PDF.
+  </p>
+  {% endif %}
+
+  <h1>{{ acao.titulo }}</h1>
+  <p class="subtitulo">Relatório de recomendações educacionais — IndicaDI</p>
+  <p class="cabecalho-meta">
+    Público-alvo: {{ acao.publico_alvo or "—" }} ·
+    {{ consolidacao.n_respondentes }} respondente(s) ·
+    Consolidação gerada em {{ consolidacao.gerada_em.strftime('%d/%m/%Y') }}
+  </p>
+
+  <div class="grade-escores">
+    <div class="cartao-escore">
+      <p class="rotulo">Cultura Organizacional</p>
+      <p class="valor">
+        {{ "%.2f"|format(escores.CO.escore) }}
+        <span class="badge badge-{{ consolidacao.faixa_co|lower }}">{{ consolidacao.faixa_co }}</span>
+      </p>
+    </div>
+    <div class="cartao-escore">
+      <p class="rotulo">Autonomia da Aprendizagem</p>
+      <p class="valor">
+        {{ "%.2f"|format(escores.AA.escore) }}
+        <span class="badge badge-{{ consolidacao.faixa_aa|lower }}">{{ consolidacao.faixa_aa }}</span>
+      </p>
+    </div>
+  </div>
+
+  <div class="cenario">
+    <p class="rotulo-cenario">Cenário: {{ consolidacao.faixa_co }} × {{ consolidacao.faixa_aa }}</p>
+    <h3 style="margin-top:4px;">{{ conteudo.estrategia_educacional.nome }}</h3>
+    <p>{{ conteudo.estrategia_educacional.detalhamento }}</p>
+  </div>
+
+  <h2>Diagnóstico do público-alvo</h2>
+  <p>{{ conteudo.diagnostico_publico_alvo }}</p>
+
+  <h2>Leitura por dimensão</h2>
+  <h3>Cultura Organizacional</h3>
+  <p>{{ conteudo.leitura_por_dimensao.cultura_organizacional }}</p>
+  <h3>Autonomia da Aprendizagem</h3>
+  <p>{{ conteudo.leitura_por_dimensao.autonomia_aprendizagem }}</p>
+  <h3>Preferências de Aprendizagem</h3>
+  <p>{{ conteudo.leitura_por_dimensao.preferencias }}</p>
+
+  <h2>Recomendações andragógicas</h2>
+  {% for r in conteudo.recomendacoes_andragogicas %}
+  <div class="item-recomendacao">
+    <p>{{ r.recomendacao }}</p>
+    <p class="fundamentacao">Fundamentação: {{ r.fundamentacao }}</p>
+  </div>
+  {% endfor %}
+
+  <h2>Objetos de aprendizagem sugeridos</h2>
+  {% for o in conteudo.objetos_de_aprendizagem_sugeridos %}
+  <div class="item-objeto">
+    <h3>{{ o.formato }} <span class="meta">({{ o.vinculo_pa }})</span></h3>
+    <p>{{ o.descricao }}</p>
+    <p class="meta">Papel na trilha: {{ o.papel_na_trilha }}</p>
+  </div>
+  {% endfor %}
+
+  <h2>Esboço da trilha</h2>
+  <table>
+    <thead>
+      <tr><th>Etapa</th><th>Título</th><th>Objetivo</th><th>Formatos</th><th>Mediação</th></tr>
+    </thead>
+    <tbody>
+      {% for e in conteudo.esboco_trilha %}
+      <tr>
+        <td>{{ e.etapa }}</td>
+        <td>{{ e.titulo }}</td>
+        <td>{{ e.objetivo }}</td>
+        <td>{{ e.formatos|join(", ") }}</td>
+        <td>{{ e.nivel_mediacao }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Alertas e limitações</h2>
+  <ul>
+    {% for a in conteudo.alertas_e_limitacoes %}<li>{{ a }}</li>{% endfor %}
+  </ul>
+
+  <h2>Perguntas para o Designer Instrucional</h2>
+  <ul>
+    {% for p in conteudo.perguntas_para_o_designer %}<li>{{ p }}</li>{% endfor %}
+  </ul>
+
+  <div class="selo">
+    Recomendações geradas por agente de IA e validadas pelo Designer Instrucional
+    {{ relatorio.validador.nome }} em {{ relatorio.validado_em.strftime('%d/%m/%Y') }}.
+  </div>
+</body>
+</html>

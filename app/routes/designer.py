@@ -7,7 +7,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import func
 
 from app import db
-from app.models import AcaoEducacional, Consolidacao, Resposta, Usuario
+from app.models import AcaoEducacional, AuditoriaEdicao, Consolidacao, Relatorio, Resposta, Usuario
 
 bp = Blueprint("designer", __name__, url_prefix="/designer")
 
@@ -103,6 +103,7 @@ def acao_detalhe(acao_id):
     consolidacao = None
     escores = None
     ranking = None
+    relatorio = None
     grafico_labels = []
     grafico_valores = []
     grafico_cores = []
@@ -123,6 +124,12 @@ def acao_detalhe(acao_id):
                     grafico_valores.append(round(escores[dimensao]["indicadores"][codigo], 2))
                     grafico_cores.append(COR_POR_DIMENSAO[dimensao])
 
+            relatorio = (
+                Relatorio.query.filter_by(consolidacao_id=consolidacao.id)
+                .order_by(Relatorio.id.desc())
+                .first()
+            )
+
     return render_template(
         "designer/acao_detalhe.html",
         acao=acao,
@@ -131,7 +138,33 @@ def acao_detalhe(acao_id):
         consolidacao=consolidacao,
         escores=escores,
         ranking=ranking,
+        relatorio=relatorio,
         grafico_labels=grafico_labels,
         grafico_valores=grafico_valores,
         grafico_cores=grafico_cores,
+    )
+
+
+@bp.route("/relatorios/<int:relatorio_id>")
+@login_required
+def relatorio_revisao(relatorio_id):
+    relatorio = db.session.get(Relatorio, relatorio_id)
+    if relatorio is None:
+        abort(404)
+
+    consolidacao = relatorio.consolidacao
+    acao = consolidacao.acao
+
+    conteudo_agente = json.loads(relatorio.conteudo_agente)
+    conteudo_atual = json.loads(relatorio.conteudo_atual)
+    n_alteracoes = AuditoriaEdicao.query.filter_by(relatorio_id=relatorio.id).count()
+
+    return render_template(
+        "designer/relatorio_revisao.html",
+        relatorio=relatorio,
+        acao=acao,
+        consolidacao=consolidacao,
+        conteudo_agente=conteudo_agente,
+        conteudo_atual=conteudo_atual,
+        n_alteracoes=n_alteracoes,
     )

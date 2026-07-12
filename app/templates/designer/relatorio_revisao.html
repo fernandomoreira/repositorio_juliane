@@ -1,0 +1,328 @@
+{% extends "designer/layout.html" %}
+{% block titulo %}Revisão do relatório — IndicaDI{% endblock %}
+{% block conteudo_designer %}
+<div class="mb-6">
+  <a href="{{ url_for('designer.acao_detalhe', acao_id=acao.id) }}" class="text-sm text-blue-600 hover:underline">
+    &larr; Voltar para {{ acao.titulo }}
+  </a>
+  <div class="flex items-center justify-between mt-2 flex-wrap gap-2">
+    <h1 class="text-2xl font-bold text-slate-800">Revisão do relatório de recomendações</h1>
+    <span class="text-xs font-semibold px-3 py-1 rounded-full
+      {{ 'bg-slate-200 text-slate-600' if relatorio.status == 'rascunho'
+         else 'bg-amber-100 text-amber-700' if relatorio.status == 'em_revisao'
+         else 'bg-emerald-100 text-emerald-700' if relatorio.status == 'validado'
+         else 'bg-red-100 text-red-700' }}">
+      {{ {'rascunho': 'Rascunho', 'em_revisao': 'Em revisão', 'validado': 'Validado', 'rejeitado': 'Rejeitado'}[relatorio.status] }}
+    </span>
+  </div>
+  <p id="contador-alteracoes" class="text-sm text-slate-500 mt-1">
+    <strong>{{ n_alteracoes }}</strong> alteração(ões) humana(s) sobre a sugestão da IA.
+  </p>
+</div>
+
+{% if relatorio.status == "validado" %}
+<div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-6 mb-6">
+  <p class="text-emerald-800 font-medium">
+    Relatório validado por {{ relatorio.validador.nome }} em {{ relatorio.validado_em.strftime('%d/%m/%Y às %H:%M') }}.
+  </p>
+  <p class="text-sm text-emerald-700 mt-1">
+    O conteúdo abaixo é a versão final validada e não pode mais ser editado.
+  </p>
+  <a href="{{ url_for('api.exportar_relatorio_pdf', relatorio_id=relatorio.id) }}"
+     target="_blank"
+     class="inline-block mt-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl px-4 py-2">
+    Exportar relatório (PDF)
+  </a>
+</div>
+{% elif relatorio.status == "rejeitado" %}
+<div class="bg-red-50 border border-red-100 rounded-2xl p-6 mb-6">
+  <p class="text-red-800 font-medium">Relatório rejeitado.</p>
+  <p class="text-sm text-red-700 mt-1"><strong>Justificativa:</strong> {{ relatorio.justificativa }}</p>
+  <a href="{{ url_for('designer.acao_detalhe', acao_id=acao.id) }}" class="inline-block mt-3 text-sm text-red-700 hover:underline">
+    Voltar para a ação e gerar um novo rascunho
+  </a>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+  <div class="space-y-4">
+    <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Rascunho original do agente (somente leitura)</h2>
+
+    <div class="bg-white rounded-2xl shadow-sm p-5 space-y-4 text-sm text-slate-700">
+      <div>
+        <h3 class="font-semibold text-slate-800 mb-1">Diagnóstico do público-alvo</h3>
+        <p class="whitespace-pre-wrap">{{ conteudo_agente.diagnostico_publico_alvo }}</p>
+      </div>
+      <div>
+        <h3 class="font-semibold text-slate-800 mb-1">Leitura por dimensão</h3>
+        <p class="mb-1"><strong>Cultura Organizacional:</strong> {{ conteudo_agente.leitura_por_dimensao.cultura_organizacional }}</p>
+        <p class="mb-1"><strong>Autonomia da Aprendizagem:</strong> {{ conteudo_agente.leitura_por_dimensao.autonomia_aprendizagem }}</p>
+        <p><strong>Preferências:</strong> {{ conteudo_agente.leitura_por_dimensao.preferencias }}</p>
+      </div>
+      <div>
+        <h3 class="font-semibold text-slate-800 mb-1">Estratégia educacional</h3>
+        <p class="mb-1"><strong>{{ conteudo_agente.estrategia_educacional.nome }}</strong> ({{ conteudo_agente.estrategia_educacional.cenario }})</p>
+        <p>{{ conteudo_agente.estrategia_educacional.detalhamento }}</p>
+      </div>
+      <div>
+        <h3 class="font-semibold text-slate-800 mb-1">Recomendações andragógicas</h3>
+        <ul class="list-disc pl-5 space-y-1">
+          {% for r in conteudo_agente.recomendacoes_andragogicas %}
+          <li>{{ r.recomendacao }} <span class="text-slate-500">— {{ r.fundamentacao }}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div>
+        <h3 class="font-semibold text-slate-800 mb-1">Objetos de aprendizagem sugeridos</h3>
+        <ul class="list-disc pl-5 space-y-1">
+          {% for o in conteudo_agente.objetos_de_aprendizagem_sugeridos %}
+          <li><strong>{{ o.formato }}</strong> ({{ o.vinculo_pa }}) — {{ o.descricao }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div>
+        <h3 class="font-semibold text-slate-800 mb-1">Esboço da trilha</h3>
+        <ul class="list-disc pl-5 space-y-1">
+          {% for e in conteudo_agente.esboco_trilha %}
+          <li>Etapa {{ e.etapa }} — {{ e.titulo }} ({{ e.nivel_mediacao }})</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div>
+        <h3 class="font-semibold text-slate-800 mb-1">Alertas e limitações</h3>
+        <ul class="list-disc pl-5 space-y-1">
+          {% for a in conteudo_agente.alertas_e_limitacoes %}<li>{{ a }}</li>{% endfor %}
+        </ul>
+      </div>
+      <div>
+        <h3 class="font-semibold text-slate-800 mb-1">Perguntas para o Designer</h3>
+        <ul class="list-disc pl-5 space-y-1">
+          {% for p in conteudo_agente.perguntas_para_o_designer %}<li>{{ p }}</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="space-y-4">
+    <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">
+      {{ "Versão final validada" if relatorio.status == "validado" else "Versão do Designer Instrucional (editável)" }}
+    </h2>
+
+    <div class="bg-white rounded-2xl shadow-sm p-5 space-y-4">
+      <fieldset {{ "disabled" if relatorio.status not in ("rascunho", "em_revisao") }} class="space-y-4">
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Diagnóstico do público-alvo</label>
+          <textarea id="campo-diagnostico" rows="4"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50">{{ conteudo_atual.diagnostico_publico_alvo }}</textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Leitura — Cultura Organizacional</label>
+          <textarea id="campo-leitura-co" rows="3"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50">{{ conteudo_atual.leitura_por_dimensao.cultura_organizacional }}</textarea>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Leitura — Autonomia da Aprendizagem</label>
+          <textarea id="campo-leitura-aa" rows="3"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50">{{ conteudo_atual.leitura_por_dimensao.autonomia_aprendizagem }}</textarea>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Leitura — Preferências</label>
+          <textarea id="campo-leitura-pa" rows="3"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50">{{ conteudo_atual.leitura_por_dimensao.preferencias }}</textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">
+            Estratégia — {{ conteudo_atual.estrategia_educacional.nome }} ({{ conteudo_atual.estrategia_educacional.cenario }})
+          </label>
+          <p class="text-xs text-slate-400 mb-1">
+            O cenário e a estratégia são definidos deterministicamente pela matriz de decisão e não são editáveis; apenas o detalhamento pode ser ajustado.
+          </p>
+          <textarea id="campo-estrategia-detalhamento" rows="3"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50">{{ conteudo_atual.estrategia_educacional.detalhamento }}</textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Recomendações andragógicas (JSON)</label>
+          <textarea id="campo-recomendacoes" rows="6"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono disabled:bg-slate-50">{{ conteudo_atual.recomendacoes_andragogicas|tojson(indent=2) }}</textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Objetos de aprendizagem sugeridos (JSON)</label>
+          <textarea id="campo-objetos" rows="7"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono disabled:bg-slate-50">{{ conteudo_atual.objetos_de_aprendizagem_sugeridos|tojson(indent=2) }}</textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Esboço da trilha (JSON)</label>
+          <textarea id="campo-trilha" rows="8"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono disabled:bg-slate-50">{{ conteudo_atual.esboco_trilha|tojson(indent=2) }}</textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Alertas e limitações (uma por linha)</label>
+          <textarea id="campo-alertas" rows="4"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50">{{ conteudo_atual.alertas_e_limitacoes|join("\n") }}</textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Perguntas para o Designer (uma por linha)</label>
+          <textarea id="campo-perguntas" rows="4"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50">{{ conteudo_atual.perguntas_para_o_designer|join("\n") }}</textarea>
+        </div>
+
+      </fieldset>
+
+      {% if relatorio.status in ("rascunho", "em_revisao") %}
+      <p id="mensagem-formulario" class="text-sm text-red-600 hidden"></p>
+
+      <div class="flex flex-wrap gap-3 pt-2 border-t border-slate-100">
+        <button id="botao-salvar" type="button"
+                class="bg-slate-700 hover:bg-slate-800 text-white text-sm font-medium rounded-xl px-4 py-2">
+          Salvar edição
+        </button>
+        <button id="botao-validar" type="button"
+                class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl px-4 py-2">
+          Validar relatório
+        </button>
+        <button id="botao-abrir-rejeicao" type="button"
+                class="bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-xl px-4 py-2">
+          Rejeitar
+        </button>
+      </div>
+
+      <div id="painel-rejeicao" class="hidden pt-2 border-t border-slate-100 space-y-2">
+        <label class="block text-sm font-medium text-slate-700" for="campo-justificativa">
+          Justificativa da rejeição (obrigatória)
+        </label>
+        <textarea id="campo-justificativa" rows="3"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  placeholder="Explique por que este relatório está sendo rejeitado..."></textarea>
+        <div class="flex gap-2">
+          <button id="botao-confirmar-rejeicao" type="button"
+                  class="bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-xl px-4 py-2">
+            Confirmar rejeição
+          </button>
+          <button id="botao-cancelar-rejeicao" type="button"
+                  class="border border-slate-300 text-slate-700 text-sm font-medium rounded-xl px-4 py-2">
+            Cancelar
+          </button>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if relatorio.status in ("rascunho", "em_revisao") %}
+<script>
+const RELATORIO_ID = {{ relatorio.id|tojson }};
+const ESTRATEGIA_ORIGINAL = {{ conteudo_atual.estrategia_educacional|tojson }};
+
+function linhasParaLista(texto) {
+  return texto.split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
+}
+
+function coletarPayload() {
+  return {
+    diagnostico_publico_alvo: document.getElementById('campo-diagnostico').value.trim(),
+    leitura_por_dimensao: {
+      cultura_organizacional: document.getElementById('campo-leitura-co').value.trim(),
+      autonomia_aprendizagem: document.getElementById('campo-leitura-aa').value.trim(),
+      preferencias: document.getElementById('campo-leitura-pa').value.trim(),
+    },
+    estrategia_educacional: {
+      cenario: ESTRATEGIA_ORIGINAL.cenario,
+      nome: ESTRATEGIA_ORIGINAL.nome,
+      detalhamento: document.getElementById('campo-estrategia-detalhamento').value.trim(),
+    },
+    recomendacoes_andragogicas: JSON.parse(document.getElementById('campo-recomendacoes').value),
+    objetos_de_aprendizagem_sugeridos: JSON.parse(document.getElementById('campo-objetos').value),
+    esboco_trilha: JSON.parse(document.getElementById('campo-trilha').value),
+    alertas_e_limitacoes: linhasParaLista(document.getElementById('campo-alertas').value),
+    perguntas_para_o_designer: linhasParaLista(document.getElementById('campo-perguntas').value),
+  };
+}
+
+function mostrarErro(mensagem) {
+  const el = document.getElementById('mensagem-formulario');
+  el.textContent = mensagem;
+  el.classList.remove('hidden');
+}
+
+function ocultarErro() {
+  document.getElementById('mensagem-formulario').classList.add('hidden');
+}
+
+document.getElementById('botao-salvar').addEventListener('click', async () => {
+  ocultarErro();
+  let payload;
+  try {
+    payload = coletarPayload();
+  } catch (erro) {
+    mostrarErro('Não foi possível salvar: verifique se os campos em JSON (recomendações, objetos e trilha) estão bem formatados. Detalhe: ' + erro.message);
+    return;
+  }
+
+  const resposta = await fetch(`/api/relatorios/${RELATORIO_ID}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const corpo = await resposta.json().catch(() => ({}));
+
+  if (!resposta.ok) {
+    mostrarErro(corpo.erro || 'Não foi possível salvar a edição.');
+    return;
+  }
+  window.location.reload();
+});
+
+document.getElementById('botao-validar').addEventListener('click', async () => {
+  if (!confirm('Validar este relatório? Após validado, ele não poderá mais ser editado.')) return;
+
+  const resposta = await fetch(`/api/relatorios/${RELATORIO_ID}/validar`, { method: 'POST' });
+  const corpo = await resposta.json().catch(() => ({}));
+
+  if (!resposta.ok) {
+    mostrarErro(corpo.erro || 'Não foi possível validar o relatório.');
+    return;
+  }
+  window.location.reload();
+});
+
+document.getElementById('botao-abrir-rejeicao').addEventListener('click', () => {
+  document.getElementById('painel-rejeicao').classList.remove('hidden');
+});
+document.getElementById('botao-cancelar-rejeicao').addEventListener('click', () => {
+  document.getElementById('painel-rejeicao').classList.add('hidden');
+});
+
+document.getElementById('botao-confirmar-rejeicao').addEventListener('click', async () => {
+  ocultarErro();
+  const justificativa = document.getElementById('campo-justificativa').value.trim();
+  if (!justificativa) {
+    mostrarErro('Informe uma justificativa para rejeitar o relatório.');
+    return;
+  }
+
+  const resposta = await fetch(`/api/relatorios/${RELATORIO_ID}/rejeitar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ justificativa }),
+  });
+  const corpo = await resposta.json().catch(() => ({}));
+
+  if (!resposta.ok) {
+    mostrarErro(corpo.erro || 'Não foi possível rejeitar o relatório.');
+    return;
+  }
+  window.location.reload();
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,16 +1,33 @@
 """Endpoints JSON (respostas, ações, relatórios)."""
 import json
+import logging
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, render_template, request
 from flask_login import current_user, login_required
 
 from app import db
-from app.models import AcaoEducacional, Consolidacao, Indicador, Relatorio, Resposta
+from app.models import AcaoEducacional, AuditoriaEdicao, Consolidacao, Indicador, Relatorio, Resposta
 from app.services.agente import RelatorioInvalidoError, gerar_relatorio, modo_demonstracao_ativo, montar_payload
 from app.services.calculo import classificar, escores_por_dimensao, escores_por_indicador, ranking_pa
 from app.services.matriz import obter_cenario
+from app.services.relatorio import (
+    JustificativaObrigatoriaError,
+    TransicaoInvalidaError,
+    editar_relatorio,
+    rejeitar_relatorio,
+    validar_relatorio,
+)
 
 bp = Blueprint("api", __name__, url_prefix="/api")
+logger = logging.getLogger(__name__)
+
+try:
+    from weasyprint import HTML as _WeasyprintHTML
+
+    WEASYPRINT_DISPONIVEL = True
+except (ImportError, OSError):
+    _WeasyprintHTML = None
+    WEASYPRINT_DISPONIVEL = False
 
 
 @bp.route("/respostas", methods=["POST"])
@@ -215,3 +232,111 @@ def gerar_relatorio_acao(acao_id):
         ),
         201,
     )
+
+
+@bp.route("/relatorios/<int:relatorio_id>", methods=["PUT"])
+@login_required
+def editar_relatorio_rota(relatorio_id):
+    relatorio = db.session.get(Relatorio, relatorio_id)
+    if relatorio is None:
+        return jsonify(erro="Relatório não encontrado."), 404
+
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        return jsonify(erro="Corpo da requisição deve ser um objeto JSON."), 400
+
+    try:
+        relatorio = editar_relatorio(relatorio, dados, current_user)
+    except TransicaoInvalidaError as erro:
+        return jsonify(erro=str(erro)), 409
+
+    return (
+        jsonify(
+            status="ok",
+            relatorio_status=relatorio.status,
+            conteudo_atual=json.loads(relatorio.conteudo_atual),
+            n_alteracoes=AuditoriaEdicao.query.filter_by(relatorio_id=relatorio.id).count(),
+        ),
+        200,
+    )
+
+
+@bp.route("/relatorios/<int:relatorio_id>/validar", methods=["POST"])
+@login_required
+def validar_relatorio_rota(relatorio_id):
+    relatorio = db.session.get(Relatorio, relatorio_id)
+    if relatorio is None:
+        return jsonify(erro="Relatório não encontrado."), 404
+
+    try:
+        relatorio = validar_relatorio(relatorio, current_user)
+    except TransicaoInvalidaError as erro:
+        return jsonify(erro=str(erro)), 409
+
+    return (
+        jsonify(
+            status="ok",
+            relatorio_status=relatorio.status,
+            validado_por=relatorio.validador.nome,
+            validado_em=relatorio.validado_em.isoformat(),
+        ),
+        200,
+    )
+
+
+@bp.route("/relatorios/<int:relatorio_id>/rejeitar", methods=["POST"])
+@login_required
+def rejeitar_relatorio_rota(relatorio_id):
+    relatorio = db.session.get(Relatorio, relatorio_id)
+    if relatorio is None:
+        return jsonify(erro="Relatório não encontrado."), 404
+
+    dados = request.get_json(silent=True) or {}
+    justificativa = dados.get("justificativa")
+
+    try:
+        relatorio = rejeitar_relatorio(relatorio, justificativa)
+    except TransicaoInvalidaError as erro:
+        return jsonify(erro=str(erro)), 409
+    except JustificativaObrigatoriaError as erro:
+        return jsonify(erro=str(erro)), 400
+
+    return jsonify(status="ok", relatorio_status=relatorio.status, justificativa=relatorio.justificativa), 200
+
+
+@bp.route("/relatorios/<int:relatorio_id>/export.pdf", methods=["GET"])
+@login_required
+def exportar_relatorio_pdf(relatorio_id):
+    relatorio = db.session.get(Relatorio, relatorio_id)
+    if relatorio is None:
+        return jsonify(erro="Relatório não encontrado."), 404
+    if relatorio.status != "validado":
+        return jsonify(erro="Somente relatórios validados podem ser exportados."), 403
+
+    consolidacao = relatorio.consolidacao
+    acao = consolidacao.acao
+    conteudo = json.loads(relatorio.conteudo_atual)
+    escores = json.loads(consolidacao.escores_json)
+
+    contexto_template = dict(
+        acao=acao,
+        consolidacao=consolidacao,
+        conteudo=conteudo,
+        escores=escores,
+        relatorio=relatorio,
+    )
+
+    if WEASYPRINT_DISPONIVEL:
+        html_pdf = render_template("relatorios/export.html", gerado_como_pdf=True, **contexto_template)
+        try:
+            pdf_bytes = _WeasyprintHTML(string=html_pdf, base_url=request.url_root).write_pdf()
+            return Response(
+                pdf_bytes,
+                mimetype="application/pdf",
+                headers={"Content-Disposition": f"inline; filename=relatorio-acao-{acao.id}.pdf"},
+            )
+        except Exception:
+            logger.exception("Falha ao gerar PDF com WeasyPrint; retornando HTML para impressão.")
+
+    html_fallback = render_template("relatorios/export.html", gerado_como_pdf=False, **contexto_template)
+    return Response(html_fallback, mimetype="text/html")
