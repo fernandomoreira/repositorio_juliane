@@ -33,6 +33,14 @@ def create_app(config_overrides=None):
     def carregar_usuario(usuario_id):
         return db.session.get(models.Usuario, int(usuario_id))
 
+    from app.routes.api import bp as api_bp
+    from app.routes.designer import bp as designer_bp
+    from app.routes.publico import bp as publico_bp
+
+    app.register_blueprint(publico_bp)
+    app.register_blueprint(api_bp)
+    app.register_blueprint(designer_bp)
+
     from app.seed import registrar_comando_seed
 
     registrar_comando_seed(app)

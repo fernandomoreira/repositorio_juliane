@@ -1,0 +1,35 @@
+{% extends "designer/layout.html" %}
+{% block titulo %}Painel — IndicaDI{% endblock %}
+{% block conteudo_designer %}
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-bold text-slate-800">Ações educacionais</h1>
+  <a href="{{ url_for('designer.nova_acao') }}"
+     class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl px-4 py-2">
+    + Nova ação
+  </a>
+</div>
+
+{% if acoes %}
+<div class="bg-white rounded-2xl shadow-sm divide-y divide-slate-100">
+  {% for acao, n_respondentes in acoes %}
+  <a href="{{ url_for('designer.acao_detalhe', acao_id=acao.id) }}"
+     class="flex items-center justify-between px-5 py-4 hover:bg-slate-50 transition-colors">
+    <div>
+      <p class="font-medium text-slate-800">{{ acao.titulo }}</p>
+      <p class="text-sm text-slate-500">{{ acao.publico_alvo or "—" }}</p>
+    </div>
+    <div class="flex items-center gap-4">
+      <span class="text-sm text-slate-500">{{ n_respondentes }} respondente(s)</span>
+      <span class="text-xs font-semibold px-3 py-1 rounded-full {{ 'bg-emerald-100 text-emerald-700' if acao.status == 'coletando' else 'bg-slate-200 text-slate-600' }}">
+        {{ 'Coletando' if acao.status == 'coletando' else 'Encerrada' }}
+      </span>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="bg-white rounded-2xl shadow-sm p-6 text-center text-slate-500">
+  Nenhuma ação educacional criada ainda.
+</div>
+{% endif %}
+{% endblock %}

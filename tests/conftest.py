@@ -17,3 +17,8 @@ def app():
         yield app
         _db.session.remove()
         _db.drop_all()
+
+
+@pytest.fixture
+def client(app):
+    return app.test_client()

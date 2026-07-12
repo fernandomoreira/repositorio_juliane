@@ -1,0 +1,160 @@
+{% extends "designer/layout.html" %}
+{% block titulo %}{{ acao.titulo }} — IndicaDI{% endblock %}
+{% block head_extra %}
+{% if acao.status == "encerrada" %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endif %}
+{% endblock %}
+{% block conteudo_designer %}
+<div class="mb-6">
+  <a href="{{ url_for('designer.painel') }}" class="text-sm text-blue-600 hover:underline">&larr; Voltar ao painel</a>
+  <div class="flex items-center justify-between mt-2">
+    <h1 class="text-2xl font-bold text-slate-800">{{ acao.titulo }}</h1>
+    <span class="text-xs font-semibold px-3 py-1 rounded-full {{ 'bg-emerald-100 text-emerald-700' if acao.status == 'coletando' else 'bg-slate-200 text-slate-600' }}">
+      {{ 'Coletando' if acao.status == 'coletando' else 'Encerrada' }}
+    </span>
+  </div>
+  {% if acao.publico_alvo %}<p class="text-slate-500 text-sm mt-1">{{ acao.publico_alvo }}</p>{% endif %}
+</div>
+
+{% if acao.status == "coletando" %}
+<div class="bg-white rounded-2xl shadow-sm p-6 space-y-4 max-w-xl">
+  <p class="text-slate-600 text-sm">
+    <strong>{{ n_respondentes }}</strong> respondente(s) até o momento.
+  </p>
+
+  <div>
+    <p class="text-sm font-medium text-slate-700 mb-1">Link público do questionário</p>
+    <div class="flex gap-2">
+      <input id="campo-link" type="text" readonly value="{{ link_publico }}"
+             class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+      <button type="button"
+              onclick="navigator.clipboard.writeText(document.getElementById('campo-link').value)"
+              class="bg-slate-700 hover:bg-slate-800 text-white text-sm font-medium rounded-xl px-4">
+        Copiar
+      </button>
+    </div>
+  </div>
+
+  <button id="botao-encerrar" type="button"
+          class="w-full bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl py-3 transition-colors disabled:opacity-50">
+    Encerrar coleta e gerar consolidação
+  </button>
+  <p id="mensagem-encerrar" class="text-sm text-red-600 hidden"></p>
+</div>
+
+<script>
+document.getElementById('botao-encerrar').addEventListener('click', async (evento) => {
+  if (!confirm('Encerrar a coleta? Não será mais possível receber respostas para esta ação.')) {
+    return;
+  }
+  const botao = evento.currentTarget;
+  const mensagem = document.getElementById('mensagem-encerrar');
+  botao.disabled = true;
+  mensagem.classList.add('hidden');
+
+  try {
+    const resposta = await fetch('/api/acoes/{{ acao.id }}/encerrar', { method: 'POST' });
+    const corpo = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) {
+      throw new Error(corpo.erro || 'Não foi possível encerrar a coleta.');
+    }
+    window.location.reload();
+  } catch (erro) {
+    mensagem.textContent = erro.message;
+    mensagem.classList.remove('hidden');
+    botao.disabled = false;
+  }
+});
+</script>
+
+{% elif consolidacao %}
+<div class="space-y-6">
+
+  <div class="bg-white rounded-2xl shadow-sm p-6">
+    <p class="text-sm text-slate-500 mb-4">
+      Consolidação gerada em {{ consolidacao.gerada_em.strftime('%d/%m/%Y %H:%M') }} com
+      <strong>{{ consolidacao.n_respondentes }}</strong> respondente(s).
+    </p>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {% for codigo, nome, faixa, escore_dim in [
+        ("CO", "Cultura Organizacional", consolidacao.faixa_co, escores.CO.escore),
+        ("AA", "Autonomia da Aprendizagem", consolidacao.faixa_aa, escores.AA.escore),
+      ] %}
+      {% set cor = {"Baixa": "red", "Moderada": "amber", "Alta": "emerald"}[faixa] %}
+      <div class="border border-slate-100 rounded-xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <p class="text-sm font-medium text-slate-700">{{ nome }}</p>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-{{ cor }}-100 text-{{ cor }}-700">
+            {{ faixa }}
+          </span>
+        </div>
+        <p class="text-2xl font-bold text-slate-800 mb-2">{{ "%.2f"|format(escore_dim) }}</p>
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full bg-{{ cor }}-500" style="width: {{ (escore_dim / 5 * 100)|round(1) }}%"></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="bg-blue-50 border border-blue-100 rounded-2xl p-6">
+    <p class="text-xs font-semibold uppercase tracking-wide text-blue-600 mb-1">
+      Cenário: {{ consolidacao.faixa_co }} × {{ consolidacao.faixa_aa }}
+    </p>
+    <h2 class="text-xl font-bold text-blue-900 mb-2">{{ consolidacao.cenario.estrategia }}</h2>
+    <p class="text-sm text-blue-900/80 leading-relaxed">{{ consolidacao.cenario.descricao }}</p>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow-sm p-6">
+    <h2 class="text-lg font-semibold text-slate-800 mb-4">Escore por indicador</h2>
+    <canvas id="grafico-indicadores" height="220"></canvas>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow-sm p-6">
+    <h2 class="text-lg font-semibold text-slate-800 mb-4">Ranking de predominância — Preferência de Aprendizagem</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {% for item in ranking %}
+      {% set medalha = {1: "🥇", 2: "🥈", 3: "🥉"}.get(item.posicao, "🎖") %}
+      <div class="flex items-center gap-3 border border-slate-100 rounded-xl p-4">
+        <span class="text-2xl">{{ medalha }}</span>
+        <div class="flex-1">
+          <p class="font-medium text-slate-800">
+            {{ item.codigo }} — {{ item.nome }}
+            {% if item.empate %}<span class="text-xs text-amber-600 font-normal">(empate)</span>{% endif %}
+          </p>
+          <p class="text-sm text-slate-500">{{ item.posicao }}º lugar · escore {{ "%.2f"|format(item.escore) }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+<script>
+new Chart(document.getElementById('grafico-indicadores'), {
+  type: 'bar',
+  data: {
+    labels: {{ grafico_labels|tojson }},
+    datasets: [{
+      label: 'Escore médio',
+      data: {{ grafico_valores|tojson }},
+      backgroundColor: {{ grafico_cores|tojson }},
+      borderRadius: 6,
+    }],
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: { y: { min: 0, max: 5, ticks: { stepSize: 1 } } },
+  },
+});
+</script>
+{% else %}
+<div class="bg-white rounded-2xl shadow-sm p-6 text-center text-slate-500">
+  Nenhuma consolidação encontrada para esta ação.
+</div>
+{% endif %}
+{% endblock %}

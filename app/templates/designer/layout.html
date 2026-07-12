@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="min-h-screen bg-slate-50">
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+      <a href="{{ url_for('designer.painel') }}" class="font-bold text-blue-700 text-lg">IndicaDI</a>
+      {% if current_user.is_authenticated %}
+      <div class="flex items-center gap-4 text-sm text-slate-600">
+        <span>{{ current_user.nome }}</span>
+        <a href="{{ url_for('designer.logout') }}" class="text-blue-600 hover:underline">Sair</a>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+  <main class="max-w-5xl mx-auto px-4 py-8">
+    {% with mensagens = get_flashed_messages(with_categories=true) %}
+      {% if mensagens %}
+      <div class="mb-6 space-y-2">
+        {% for categoria, mensagem in mensagens %}
+        <div class="rounded-xl px-4 py-3 text-sm {{ 'bg-red-50 text-red-700 border border-red-100' if categoria == 'erro' else 'bg-emerald-50 text-emerald-700 border border-emerald-100' }}">
+          {{ mensagem }}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+    {% block conteudo_designer %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

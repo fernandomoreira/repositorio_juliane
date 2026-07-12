@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% block titulo %}Questionário — {{ acao.titulo }}{% endblock %}
+{% block conteudo %}
+<div class="min-h-screen flex flex-col items-center justify-center px-4 py-8">
+  <div class="w-full max-w-md">
+
+    {% if encerrada %}
+    <div class="bg-white rounded-2xl shadow-sm p-6 text-center space-y-3">
+      <div class="text-4xl">🔒</div>
+      <h1 class="text-xl font-semibold text-slate-800">Coleta encerrada</h1>
+      <p class="text-slate-600">
+        A coleta de respostas para esta ação educacional já foi encerrada.
+        Obrigado pelo seu interesse!
+      </p>
+    </div>
+    {% else %}
+    <div id="app" class="space-y-4">
+
+      <div id="barra-progresso-wrapper" class="hidden">
+        <div class="flex justify-between text-xs text-slate-500 mb-1">
+          <span id="progresso-texto"></span>
+        </div>
+        <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+          <div id="barra-progresso"
+               class="h-full bg-gradient-to-r from-blue-600 to-emerald-500 transition-all duration-300"
+               style="width:0%"></div>
+        </div>
+      </div>
+
+      <section id="tela-intro" class="bg-white rounded-2xl shadow-sm p-6 space-y-4">
+        <h1 class="text-2xl font-bold text-slate-800">{{ acao.titulo }}</h1>
+        <p class="text-slate-600">
+          Sua participação ajuda a organização a entender melhor como
+          personalizar futuras iniciativas de aprendizagem.
+        </p>
+        <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 flex gap-3">
+          <span class="text-xl">🔒</span>
+          <p class="text-sm text-blue-900">
+            Suas respostas são <strong>totalmente anônimas</strong>. Não
+            coletamos nome, e-mail, matrícula ou qualquer dado que possa
+            identificar você.
+          </p>
+        </div>
+        <p class="text-sm text-slate-500">
+          São {{ indicadores_dados|length }} pequenas situações do dia a dia
+          de trabalho. Leva poucos minutos.
+        </p>
+        <button id="botao-comecar" type="button"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl py-3 transition-colors">
+          Começar
+        </button>
+      </section>
+
+      <section id="tela-cartao" class="hidden bg-white rounded-2xl shadow-sm p-6 space-y-5">
+        <span id="cartao-dimensao" class="inline-block text-xs font-semibold uppercase tracking-wide text-emerald-600"></span>
+        <h2 id="cartao-titulo" class="text-lg font-semibold text-slate-800"></h2>
+        <p id="cartao-cenario" class="text-slate-600 leading-relaxed text-sm"></p>
+        <p id="cartao-afirmacao" class="text-base font-medium text-slate-900 bg-slate-50 rounded-xl p-4 border border-slate-100"></p>
+
+        <div id="cartao-likert" class="space-y-2"></div>
+
+        <div class="flex gap-3 pt-2">
+          <button id="botao-anterior" type="button"
+                  class="flex-1 border border-slate-300 text-slate-700 rounded-xl py-3 font-medium disabled:opacity-40 disabled:cursor-not-allowed">
+            Anterior
+          </button>
+          <button id="botao-proximo" type="button" disabled
+                  class="flex-1 bg-blue-600 text-white rounded-xl py-3 font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-blue-700">
+            Próximo
+          </button>
+        </div>
+      </section>
+
+      <section id="tela-enviando" class="hidden bg-white rounded-2xl shadow-sm p-6 text-center space-y-3">
+        <div class="animate-spin h-8 w-8 border-4 border-blue-200 border-t-blue-600 rounded-full mx-auto"></div>
+        <p class="text-slate-600">Enviando suas respostas...</p>
+      </section>
+
+      <section id="tela-obrigado" class="hidden bg-white rounded-2xl shadow-sm p-6 text-center space-y-3">
+        <div class="text-4xl">✅</div>
+        <h1 class="text-xl font-semibold text-slate-800">Obrigado pela sua participação!</h1>
+        <p class="text-slate-600">
+          Suas respostas foram registradas de forma anônima e vão ajudar a
+          personalizar futuras iniciativas de aprendizagem.
+        </p>
+      </section>
+
+      <section id="tela-erro" class="hidden bg-white rounded-2xl shadow-sm p-6 text-center space-y-3">
+        <div class="text-4xl">⚠️</div>
+        <h1 class="text-xl font-semibold text-slate-800">Não foi possível enviar</h1>
+        <p id="erro-mensagem" class="text-slate-600 text-sm"></p>
+        <button id="botao-tentar-novamente" type="button"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl py-3">
+          Tentar novamente
+        </button>
+      </section>
+
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if not encerrada %}
+<script id="dados-indicadores" type="application/json">{{ indicadores_dados|tojson }}</script>
+<script>
+(function () {
+  const TOKEN_ACAO = {{ acao.token_acesso|tojson }};
+  const INDICADORES = JSON.parse(document.getElementById('dados-indicadores').textContent);
+
+  const ROTULOS_LIKERT = [
+    { valor: 1, rotulo: 'Discordo totalmente' },
+    { valor: 2, rotulo: 'Discordo' },
+    { valor: 3, rotulo: 'Neutro' },
+    { valor: 4, rotulo: 'Concordo' },
+    { valor: 5, rotulo: 'Concordo totalmente' },
+  ];
+
+  const NOMES_DIMENSAO = {
+    CO: 'Cultura Organizacional',
+    AA: 'Autonomia da Aprendizagem',
+    PA: 'Preferência de Aprendizagem',
+  };
+
+  const sessaoUuid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : gerarUuidFallback();
+  const respostas = {};
+  let indiceAtual = 0;
+
+  const elIntro = document.getElementById('tela-intro');
+  const elCartao = document.getElementById('tela-cartao');
+  const elEnviando = document.getElementById('tela-enviando');
+  const elObrigado = document.getElementById('tela-obrigado');
+  const elErro = document.getElementById('tela-erro');
+  const elBarraWrapper = document.getElementById('barra-progresso-wrapper');
+  const elBarra = document.getElementById('barra-progresso');
+  const elProgressoTexto = document.getElementById('progresso-texto');
+
+  const elDimensao = document.getElementById('cartao-dimensao');
+  const elTitulo = document.getElementById('cartao-titulo');
+  const elCenario = document.getElementById('cartao-cenario');
+  const elAfirmacao = document.getElementById('cartao-afirmacao');
+  const elLikert = document.getElementById('cartao-likert');
+  const elBotaoAnterior = document.getElementById('botao-anterior');
+  const elBotaoProximo = document.getElementById('botao-proximo');
+
+  function mostrarTela(elVisivel) {
+    [elIntro, elCartao, elEnviando, elObrigado, elErro].forEach((tela) => {
+      if (tela) tela.classList.add('hidden');
+    });
+    elVisivel.classList.remove('hidden');
+  }
+
+  function renderizarCartao() {
+    const indicador = INDICADORES[indiceAtual];
+
+    elDimensao.textContent = NOMES_DIMENSAO[indicador.dimensao_codigo] || indicador.dimensao_nome;
+    elTitulo.textContent = indicador.nome;
+    elCenario.textContent = indicador.cenario_narrativo;
+    elAfirmacao.textContent = indicador.afirmacao;
+
+    elLikert.innerHTML = '';
+    ROTULOS_LIKERT.forEach(({ valor, rotulo }) => {
+      const selecionado = respostas[indicador.id] === valor;
+
+      const label = document.createElement('label');
+      label.className = 'flex items-center gap-3 border rounded-xl px-4 py-3 cursor-pointer transition-colors ' +
+        (selecionado ? 'border-blue-600 bg-blue-50' : 'border-slate-200 hover:bg-slate-50');
+
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'likert-' + indicador.id;
+      input.value = String(valor);
+      input.className = 'accent-blue-600 h-4 w-4';
+      input.checked = selecionado;
+      input.addEventListener('change', () => {
+        respostas[indicador.id] = valor;
+        renderizarCartao();
+      });
+
+      const texto = document.createElement('span');
+      texto.className = 'text-sm text-slate-700';
+      texto.textContent = valor + ' — ' + rotulo;
+
+      label.appendChild(input);
+      label.appendChild(texto);
+      elLikert.appendChild(label);
+    });
+
+    elBotaoAnterior.disabled = indiceAtual === 0;
+    elBotaoProximo.textContent = indiceAtual === INDICADORES.length - 1 ? 'Enviar' : 'Próximo';
+    elBotaoProximo.disabled = respostas[indicador.id] === undefined;
+
+    atualizarProgresso();
+  }
+
+  function atualizarProgresso() {
+    const total = INDICADORES.length;
+    const porcentagem = Math.round(((indiceAtual + 1) / total) * 100);
+    elBarra.style.width = porcentagem + '%';
+    elProgressoTexto.textContent = 'Pergunta ' + (indiceAtual + 1) + ' de ' + total;
+  }
+
+  elBotaoAnterior.addEventListener('click', () => {
+    if (indiceAtual > 0) {
+      indiceAtual -= 1;
+      renderizarCartao();
+    }
+  });
+
+  elBotaoProximo.addEventListener('click', () => {
+    if (indiceAtual < INDICADORES.length - 1) {
+      indiceAtual += 1;
+      renderizarCartao();
+    } else {
+      enviarRespostas();
+    }
+  });
+
+  document.getElementById('botao-comecar').addEventListener('click', () => {
+    elBarraWrapper.classList.remove('hidden');
+    indiceAtual = 0;
+    renderizarCartao();
+    mostrarTela(elCartao);
+  });
+
+  document.getElementById('botao-tentar-novamente').addEventListener('click', () => {
+    renderizarCartao();
+    mostrarTela(elCartao);
+  });
+
+  async function enviarRespostas() {
+    mostrarTela(elEnviando);
+
+    const payload = {
+      token: TOKEN_ACAO,
+      sessao_uuid: sessaoUuid,
+      respostas: Object.entries(respostas).map(([indicadorId, valor]) => ({
+        indicador_id: Number(indicadorId),
+        valor: valor,
+      })),
+    };
+
+    try {
+      const resposta = await fetch('/api/respostas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!resposta.ok) {
+        const corpo = await resposta.json().catch(() => ({}));
+        throw new Error(corpo.erro || 'Não foi possível enviar suas respostas. Tente novamente.');
+      }
+
+      elBarraWrapper.classList.add('hidden');
+      mostrarTela(elObrigado);
+    } catch (erro) {
+      document.getElementById('erro-mensagem').textContent = erro.message;
+      mostrarTela(elErro);
+    }
+  }
+
+  function gerarUuidFallback() {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+})();
+</script>
+{% endif %}
+{% endblock %}
